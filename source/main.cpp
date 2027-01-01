@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <switch.h>
 #include "account.hpp"
+#include "clock.hpp"
 #include "firmware.hpp"
 #include "forwarder.hpp"
 #include "ini.hpp"
@@ -113,7 +114,7 @@ static void header() {
     consoleClear();
     SetSysFirmwareVersion fw = {};
     setsysGetFirmwareVersion(&fw);
-    printf("\n  " CYAN "SWITCH SETUP 0.2.1" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
+    printf("\n  " CYAN "SWITCH SETUP 0.3.0" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
            g_emummc ? GREEN : YELLOW, !g_emummcKnown ? "khong ro" : g_emummc ? "emuMMC" : "sysMMC (NAND that)");
 }
 
@@ -147,29 +148,51 @@ static void stepSettings() {
     }
 }
 
-static void stepWifi() {
-    const std::string ssid = iniGet(g_wifi, "ssid");
-    if (ssid.empty()) return report(St::Skip, "Wi-Fi: khong co wifi.ini");
-    if (ssid == "TEN_WIFI") return report(St::Fail, "Wi-Fi: chua dien ten mang trong wifi.ini");
+static NifmRequest g_request;
+static bool g_requested;
+
+// Giữ yêu cầu mạng mở để bước đồng bộ giờ dùng tiếp; đóng bằng releaseNetwork().
+static bool connectNetwork() {
+    if (!g_nifm || R_FAILED(nifmCreateRequest(&g_request, true))) return false;
+    g_requested = true;
+    nifmRequestSubmit(&g_request);
+    for (int i = 0; i < 200; i++) {
+        u32 ip = 0;
+        if (R_SUCCEEDED(nifmGetCurrentIpAddress(&ip)) && ip) return true;
+        svcSleepThread(100'000'000);
+    }
+    return false;
+}
+
+static void releaseNetwork() {
+    if (g_requested) nifmRequestClose(&g_request);
+    g_requested = false;
+}
+
+static bool stepWifi() {
     // Có CFW mà chưa chặn máy chủ Nintendo thì không tự nối mạng.
     if (!exists("/atmosphere/hosts/default.txt") && !exists("/atmosphere/hosts/emummc.txt"))
-        return report(St::Fail, "Wi-Fi: chua co file chan Nintendo trong /atmosphere/hosts, khong noi");
-    if (!g_nifm) return report(St::Fail, "Wi-Fi: khong mo duoc dich vu mang");
+        return report(St::Fail, "Wi-Fi: chua co file chan Nintendo trong /atmosphere/hosts, khong noi"), false;
+    const std::string ssid = iniGet(g_wifi, "ssid");
+    if (ssid.empty()) return report(St::Skip, "Wi-Fi: khong co wifi.ini"), connectNetwork();
+    if (ssid == "TEN_WIFI") return report(St::Fail, "Wi-Fi: chua dien ten mang trong wifi.ini"), false;
+    if (!g_nifm) return report(St::Fail, "Wi-Fi: khong mo duoc dich vu mang"), false;
     progress("Wi-Fi: dang luu va ket noi", -1);
     Result rc = wifiSave(ssid, iniGet(g_wifi, "password"), iniGet(g_wifi, "hidden") == "1");
     if (R_SUCCEEDED(rc)) rc = nifmSetWirelessCommunicationEnabled(true);
-    if (R_FAILED(rc)) return reportRc("Wi-Fi", rc);
-    u32 ip = 0;
-    NifmRequest req;
-    if (R_SUCCEEDED(nifmCreateRequest(&req, true))) {
-        nifmRequestSubmit(&req);
-        for (int i = 0; i < 100 && !ip; i++) {
-            svcSleepThread(100'000'000);
-            if (R_FAILED(nifmGetCurrentIpAddress(&ip))) ip = 0;
-        }
-        nifmRequestClose(&req);
-    }
-    report(St::Ok, ip ? "Wi-Fi: da ket noi" : "Wi-Fi: da luu, chua thay ket noi (se tu noi sau khi khoi dong lai)");
+    if (R_FAILED(rc)) return reportRc("Wi-Fi", rc), false;
+    const bool ok = connectNetwork();
+    report(ok ? St::Ok : St::Fail, ok ? "Wi-Fi: da ket noi" : "Wi-Fi: da luu nhung khong noi duoc, kiem tra ten/mat khau");
+    return ok;
+}
+
+static void stepClock(bool online) {
+    if (iniGet(g_config, "sync_time") != "1") return report(St::Skip, "Dong bo gio: bo qua");
+    if (!online) return report(St::Fail, "Dong bo gio: khong co mang");
+    progress("Dang dong bo gio", -1);
+    std::string msg;
+    const bool ok = clockSync(msg);
+    report(ok ? St::Ok : St::Fail, "Dong bo gio: %s", msg.c_str());
 }
 
 static void stepForwarder() {
@@ -249,7 +272,8 @@ static void runAll() {
         hiddbgExit();
     }
     stepSettings();
-    stepWifi();
+    stepClock(stepWifi());
+    releaseNetwork();
     stepForwarder();
     stepUser();
     const bool fw = stepFirmware();

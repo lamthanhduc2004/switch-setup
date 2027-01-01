@@ -2,12 +2,12 @@
 
 Homebrew setup máy Switch một lần bấm trên Atmosphère. Giấy phép GPL-3.0.
 
-Bản 0.2.0 đã chạy trên Switch Lite (emuMMC, 23.0.1 → 23.5.0); liên kết tài khoản của bản 0.2.1 chưa được xác nhận trên máy thật.
+Bản 0.2.0 đã chạy trên Switch Lite (emuMMC, 23.0.1 → 23.5.0). Các phần sửa ở 0.3.0 chưa xác nhận trên máy thật.
 
 ## App tự làm
 
 1. Hiện % pin, múi giờ Bangkok, theme tối, Pro Controller qua cáp USB.
-2. Lưu và kết nối Wi-Fi trong `wifi.ini`.
+2. Lưu và kết nối Wi-Fi trong `wifi.ini`, đồng bộ giờ qua NTP, tắt giữ mạng khi sleep.
 3. Tạo và cài forwarder RetroArch ra màn hình Home.
 4. Tạo user nếu máy chưa có.
 5. Cập nhật firmware từ thư mục trên thẻ.
@@ -26,8 +26,7 @@ Forwarder cần sigpatches/sys-patch. Mật khẩu trong `wifi.ini` là chữ th
 
 ## Tắt mạng khi sleep
 
-Chưa rõ `sleep_network_mode` có đúng là mục này không. Cách tìm, chỉ cần làm một lần: chạy app, xem số ở dòng
-"Mang khi sleep", tự gạt mục đó trong System Settings, chạy lại và xem số mới. Điền số của trạng thái tắt vào `config.ini`.
+`sleep_network_mode`: máy đang On đọc ra 0, nên app đặt 1 cho Off. Giá trị 1 là suy luận, cần xác nhận trên máy thật.
 
 ## Build
 

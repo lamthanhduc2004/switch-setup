@@ -69,7 +69,9 @@ Result wifiSave(const std::string &ssid, const std::string &password, bool hidde
     w.unk_x22 = hidden;                                                                  // IsNonBroadcast
     w.unk_x24 = password.empty() ? AuthOpen : AuthWpa2Psk; // Authentication
     w.unk_x28 = password.empty() ? EncNone : EncAes;             // Encryption
-    memcpy(w.passphrase, password.data(), password.size());
+    // SharedKey: byte đầu là độ dài, khoá nằm từ byte thứ hai.
+    w.passphrase[0] = password.size();
+    memcpy(w.passphrase + 1, password.data(), password.size());
 
     p.ip_setting_data.ip_address_setting.is_automatic = 1;
     p.ip_setting_data.dns_setting.is_automatic = 1;
