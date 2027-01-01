@@ -68,19 +68,6 @@ struct NcaEntry {
     u8 hash[SHA256_HASH_SIZE];
 };
 
-struct CnmtHeader {
-    u64 title_id;
-    u32 title_version;
-    u8 meta_type; // NcmContentMetaType
-    u8 _0xD;
-    NcmContentMetaHeader meta_header;
-    u8 install_type; // NcmContentInstallType
-    u8 _0x17;
-    u32 required_sys_version;
-    u8 _0x1C[0x4];
-};
-static_assert(sizeof(CnmtHeader) == 0x20);
-
 struct NcmContentMetaData {
     NcmContentMetaHeader header;
     NcmApplicationMetaExtendedHeader extended;

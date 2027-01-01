@@ -14,6 +14,21 @@ namespace sphaira::keys {
 struct Keys { u8 header_key[0x20]{}; };
 } // namespace sphaira::keys
 
+namespace sphaira {
+struct CnmtHeader {
+    u64 title_id;
+    u32 title_version;
+    u8 meta_type; // NcmContentMetaType
+    u8 _0xD;
+    NcmContentMetaHeader meta_header;
+    u8 install_type; // NcmContentInstallType
+    u8 _0x17;
+    u32 required_sys_version;
+    u8 _0x1C[0x4];
+};
+static_assert(sizeof(CnmtHeader) == 0x20);
+} // namespace sphaira
+
 namespace sphaira::ncm {
 struct ContentStorageRecord {
     NcmContentMetaKey key;

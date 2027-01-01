@@ -9,6 +9,7 @@
 #include "account.hpp"
 #include "clock.hpp"
 #include "firmware.hpp"
+#include "nsp.hpp"
 #include "forwarder.hpp"
 #include "ini.hpp"
 #include "settings.hpp"
@@ -116,7 +117,7 @@ static void header() {
     consoleClear();
     SetSysFirmwareVersion fw = {};
     setsysGetFirmwareVersion(&fw);
-    printf("\n  " CYAN "SWITCH SETUP 0.4.0" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
+    printf("\n  " CYAN "SWITCH SETUP 0.5.0" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
            g_emummc ? GREEN : YELLOW, !g_emummcKnown ? "khong ro" : g_emummc ? "emuMMC" : "sysMMC (NAND that)");
 }
 
@@ -204,6 +205,16 @@ static void stepForwarder() {
     progress("Dang cai forwarder", -1);
     const std::string name = iniGet(g_config, "forwarder_name", "RetroArch");
     reportRc(("Forwarder: " + name).c_str(), forwarderInstall("sdmc:" + nro, name));
+}
+
+static void stepTinfoil() {
+    if (iniGet(g_config, "tinfoil") != "1") return report(St::Skip, "Tinfoil: bo qua");
+    constexpr u64 Tid = 0x050000BADDAD0000;
+    const std::string nsp = nspFind(Tid);
+    if (nsp.empty()) return report(St::Fail, "Tinfoil: khong thay file [050000BADDAD0000]...nsp o goc the");
+    std::string msg;
+    const NspStatus st = nspInstall(nsp, Tid, msg, progress);
+    report(st == NspStatus::Failed ? St::Fail : St::Ok, "Tinfoil: %s", msg.c_str());
 }
 
 static void stepUser() {
@@ -320,6 +331,7 @@ static void runAll() {
     stepClock(stepWifi());
     releaseNetwork();
     stepForwarder();
+    stepTinfoil();
     stepUser();
     const bool fw = stepFirmware(fwDir, fwSkip, fwError);
     // Để cuối: bước này dừng dịch vụ account, không được xảy ra giữa lúc ghi firmware.
