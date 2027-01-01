@@ -153,22 +153,23 @@ Result listInstalled(NcmContentMetaDatabase *db, u64 tid, std::vector<NcmContent
     return 0;
 }
 
-// Phiên bản đang cài ở thẻ hoặc bộ nhớ máy; false nếu chưa cài.
-bool installedVersion(u64 tid, u32 &version) {
-    bool found = false;
-    version = 0;
+// Gói tự làm thường để version = 0 ở mọi bản, nên cùng version thì so thêm ID của cnmt (hash nội dung).
+bool isUpToDate(u64 tid, u32 version, const NcmContentId &meta) {
+    bool result = false;
     for (const NcmStorageId s : Storages) {
         NcmContentMetaDatabase db;
         if (R_FAILED(ncmOpenContentMetaDatabase(&db, s))) continue;
         std::vector<NcmContentMetaKey> keys;
         if (R_SUCCEEDED(listInstalled(&db, tid, keys)))
             for (const auto &k : keys) {
-                found = true;
-                if (k.version > version) version = k.version;
+                NcmContentId id;
+                if (k.version > version) result = true;
+                else if (k.version == version && R_SUCCEEDED(ncmContentMetaDatabaseGetContentIdByType(&db, &id, &k, NcmContentType_Meta)))
+                    result |= memcmp(&id, &meta, sizeof(id)) == 0;
             }
         ncmContentMetaDatabaseClose(&db);
     }
-    return found;
+    return result;
 }
 
 Result removeInstalled(u64 tid) {
@@ -221,7 +222,7 @@ Result pushRecord(const NcmContentMetaKey &key) {
 }
 
 Result install(NcmContentStorage *cs, FILE *f, const std::vector<Entry> &entries, const Entry &metaEntry, u64 tid,
-               std::vector<Content> &written, u32 &version, bool &upToDate, Progress progress) {
+               std::vector<Content> &written, bool &upToDate, Progress progress) {
     u64 done = 0, total = 0;
     for (const auto &e : entries) total += e.size;
     TRY(writeContent(cs, f, metaEntry, nullptr, written, done, total, progress));
@@ -230,11 +231,7 @@ Result install(NcmContentStorage *cs, FILE *f, const std::vector<Entry> &entries
     NcmApplicationMetaExtendedHeader extended;
     std::vector<NcmPackagedContentInfo> infos;
     TRY(readCnmt(cs, written[0].placeholder, tid, header, extended, infos));
-    version = header.title_version;
-    // So bằng số trong gói; số trong tên file không chắc cùng đơn vị.
-    u32 current;
-    if (installedVersion(tid, current) && current >= version) {
-        version = current;
+    if (isUpToDate(tid, header.title_version, written[0].id)) {
         upToDate = true;
         return 0;
     }
@@ -275,7 +272,7 @@ Result install(NcmContentStorage *cs, FILE *f, const std::vector<Entry> &entries
     memcpy(data.data() + sizeof(meta) + sizeof(extended), contents.data(), contents.size() * sizeof(contents[0]));
     NcmContentMetaKey key = {};
     key.id = tid;
-    key.version = version;
+    key.version = header.title_version;
     key.type = NcmContentMetaType_Application;
     key.install_type = NcmContentInstallType_Full;
 
@@ -327,20 +324,20 @@ NspStatus nspInstall(const std::string &path, u64 tid, std::string &message, Pro
 
     Result rc = ncmInitialize();
     if (R_FAILED(rc)) return fclose(f), fail("khong mo duoc dich vu cai dat");
-    u32 version = 0;
+    const long version = fileVersion(path);
     NspStatus status = NspStatus::Failed;
         NcmContentStorage cs;
         rc = ncmOpenContentStorage(&cs, NcmStorageId_SdCard);
         if (R_SUCCEEDED(rc)) {
             std::vector<Content> written;
             bool upToDate = false;
-            rc = install(&cs, f, entries, *meta, tid, written, version, upToDate, progress);
+            rc = install(&cs, f, entries, *meta, tid, written, upToDate, progress);
             for (const auto &c : written) ncmContentStorageDeletePlaceHolder(&cs, &c.placeholder);
             ncmContentStorageClose(&cs);
             if (R_SUCCEEDED(rc) && upToDate) status = NspStatus::UpToDate;
         }
         if (R_SUCCEEDED(rc)) {
-            snprintf(s, sizeof(s), status == NspStatus::UpToDate ? "da co v%u" : "da cai v%u", version);
+            snprintf(s, sizeof(s), status == NspStatus::UpToDate ? "da co ban v%ld" : "da cai ban v%ld", version);
             if (status != NspStatus::UpToDate) status = NspStatus::Installed;
         } else if (rc == BadNsp) snprintf(s, sizeof(s), "file NSP hong hoac khong dung loai");
         else if (rc == ReadError) snprintf(s, sizeof(s), "loi doc the khi cai");
