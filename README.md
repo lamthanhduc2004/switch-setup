@@ -2,7 +2,7 @@
 
 Homebrew setup máy Switch một lần bấm trên Atmosphère. Giấy phép GPL-3.0.
 
-Đã chạy trên Switch Lite (emuMMC, 23.5.0) với bản 0.6.0. Chưa xác nhận trên máy thật: tự mở Lockpick_RCM, nhận biết Tinfoil cũ ở 0.6.1.
+Đã chạy trên Switch Lite (emuMMC, 23.5.0), gồm cả tự mở Lockpick_RCM và tắt mạng khi sleep. Chưa xác nhận riêng: thay Tinfoil cũ bằng bản mới.
 
 ## App tự làm
 
@@ -26,7 +26,7 @@ Forwarder và Tinfoil cần sigpatches/sys-patch. Mật khẩu trong `wifi.ini` 
 
 ## Tắt mạng khi sleep
 
-`sleep_network_mode`: máy đang On đọc ra 0, nên app đặt 1 cho Off. Máy giữ giá trị 1 sau khi khởi động lại.
+`sleep_network_mode`: 0 = On, 1 = Off (đã xác nhận trên máy thật).
 
 ## Build
 
