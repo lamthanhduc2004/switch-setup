@@ -24,7 +24,20 @@ Có lỗi thì app dừng lại để xem, không tự khởi động lại. K�
 **[Tải switch-setup.zip](https://github.com/lamthanhduc2004/switch-setup/releases/latest/download/switch-setup.zip)**
 
 - Giải nén thẳng vào gốc thẻ SD (có sẵn hai thư mục `switch` và `config`).
-- Trong `/config/switch-setup`, đổi tên `wifi.ini.example` thành `wifi.ini` rồi điền mạng.
+
+> [!IMPORTANT]
+> **Phải sửa `ssid` và `password` trong `wifi.ini` thì app mới tự kết nối Wi-Fi được.**
+>
+> 1. Vào `/config/switch-setup` trên thẻ, đổi tên `wifi.ini.example` thành `wifi.ini`.
+> 2. Mở file, thay `TEN_WIFI` và `MAT_KHAU` bằng mạng của bạn (đúng cả chữ hoa, chữ thường):
+>
+> ```ini
+> ssid = TEN_WIFI
+> password = MAT_KHAU
+> hidden = 0
+> ```
+>
+> Mạng ẩn thì đặt `hidden = 1`. Chưa có Wi-Fi thì app cũng không đồng bộ được giờ.
 
 Forwarder và Tinfoil cần sigpatches/sys-patch. Mật khẩu trong `wifi.ini` là chữ thường: bấm X trong app trước khi giao máy.
 
