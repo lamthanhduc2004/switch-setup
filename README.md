@@ -8,7 +8,7 @@ Bản 0.2.0 đã chạy trên Switch Lite (emuMMC, 23.0.1 → 23.5.0). Các ph�
 
 1. Hiện % pin, múi giờ Bangkok, theme tối, Pro Controller qua cáp USB, Auto-Sleep = Never.
 2. Lưu và kết nối Wi-Fi trong `wifi.ini`, đồng bộ giờ qua NTP, tắt giữ mạng khi sleep.
-3. Tạo và cài forwarder RetroArch ra màn hình Home.
+3. Tạo và cài forwarder RetroArch ra màn hình Home. Cài Tinfoil từ file `[050000BADDAD0000]…nsp` ở gốc thẻ.
 4. Tạo user nếu máy chưa có.
 5. Cập nhật firmware. Có nhiều bản trên thẻ thì hỏi chọn trước khi chạy; có một bản thì tự cập nhật.
 6. Liên kết tài khoản ngoại tuyến cho mọi user chưa liên kết.
@@ -22,7 +22,7 @@ Có lỗi thì app dừng lại để xem, không tự khởi động lại. K�
 - `sdcard/config` → `/config`
 - Đổi tên `wifi.ini.example` thành `wifi.ini` rồi điền mạng.
 
-Forwarder cần sigpatches/sys-patch. Mật khẩu trong `wifi.ini` là chữ thường: bấm X trong app trước khi giao máy.
+Forwarder và Tinfoil cần sigpatches/sys-patch. Mật khẩu trong `wifi.ini` là chữ thường: bấm X trong app trước khi giao máy.
 
 ## Tắt mạng khi sleep
 

@@ -118,7 +118,7 @@ Result readCnmt(NcmContentStorage *cs, const NcmPlaceHolderId &ph, u64 tid, Cnmt
     FsFile file;
     if (R_SUCCEEDED(rc)) {
         char name[FS_MAX_PATH] = "/";
-        strncat(name, entry.name, sizeof(name) - 2);
+        memcpy(name + 1, entry.name, sizeof(name) - 2);
         rc = fsFsOpenFile(&fs, name, FsOpenMode_Read, &file);
     }
     if (R_SUCCEEDED(rc)) {
@@ -221,7 +221,7 @@ Result pushRecord(const NcmContentMetaKey &key) {
 }
 
 Result install(NcmContentStorage *cs, FILE *f, const std::vector<Entry> &entries, const Entry &metaEntry, u64 tid,
-               std::vector<Content> &written, u32 &version, Progress progress) {
+               std::vector<Content> &written, u32 &version, bool &upToDate, Progress progress) {
     u64 done = 0, total = 0;
     for (const auto &e : entries) total += e.size;
     TRY(writeContent(cs, f, metaEntry, nullptr, written, done, total, progress));
@@ -231,6 +231,13 @@ Result install(NcmContentStorage *cs, FILE *f, const std::vector<Entry> &entries
     std::vector<NcmPackagedContentInfo> infos;
     TRY(readCnmt(cs, written[0].placeholder, tid, header, extended, infos));
     version = header.title_version;
+    // So bằng số trong gói; số trong tên file không chắc cùng đơn vị.
+    u32 current;
+    if (installedVersion(tid, current) && current >= version) {
+        version = current;
+        upToDate = true;
+        return 0;
+    }
 
     std::vector<NcmContentInfo> contents(1);
     contents[0].content_id = written[0].id;
@@ -320,28 +327,24 @@ NspStatus nspInstall(const std::string &path, u64 tid, std::string &message, Pro
 
     Result rc = ncmInitialize();
     if (R_FAILED(rc)) return fclose(f), fail("khong mo duoc dich vu cai dat");
-    const long wanted = fileVersion(path);
     u32 version = 0;
     NspStatus status = NspStatus::Failed;
-    if (wanted >= 0 && installedVersion(tid, version) && version >= (u32)wanted) {
-        snprintf(s, sizeof(s), "da co v%u", version);
-        status = NspStatus::UpToDate;
-    } else {
         NcmContentStorage cs;
         rc = ncmOpenContentStorage(&cs, NcmStorageId_SdCard);
         if (R_SUCCEEDED(rc)) {
             std::vector<Content> written;
-            rc = install(&cs, f, entries, *meta, tid, written, version, progress);
+            bool upToDate = false;
+            rc = install(&cs, f, entries, *meta, tid, written, version, upToDate, progress);
             for (const auto &c : written) ncmContentStorageDeletePlaceHolder(&cs, &c.placeholder);
             ncmContentStorageClose(&cs);
+            if (R_SUCCEEDED(rc) && upToDate) status = NspStatus::UpToDate;
         }
         if (R_SUCCEEDED(rc)) {
-            snprintf(s, sizeof(s), "da cai v%u", version);
-            status = NspStatus::Installed;
+            snprintf(s, sizeof(s), status == NspStatus::UpToDate ? "da co v%u" : "da cai v%u", version);
+            if (status != NspStatus::UpToDate) status = NspStatus::Installed;
         } else if (rc == BadNsp) snprintf(s, sizeof(s), "file NSP hong hoac khong dung loai");
         else if (rc == ReadError) snprintf(s, sizeof(s), "loi doc the khi cai");
         else snprintf(s, sizeof(s), "loi 0x%x (%04d-%04d)", rc, 2000 + R_MODULE(rc), R_DESCRIPTION(rc));
-    }
     ncmExit();
     fclose(f);
     message = s;
