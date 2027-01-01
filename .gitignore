@@ -5,3 +5,4 @@ build/
 *.map
 wifi.ini
 data/hbl_*.bin
+dist/
