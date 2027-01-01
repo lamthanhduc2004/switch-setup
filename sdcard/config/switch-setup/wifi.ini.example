@@ -1,0 +1,5 @@
+; Doi ten thanh wifi.ini roi dien. Mat khau luu dang chu thuong:
+; dung muc "Don dep" trong app truoc khi giao the cho khach.
+ssid = TEN_WIFI
+password = MAT_KHAU
+hidden = 0

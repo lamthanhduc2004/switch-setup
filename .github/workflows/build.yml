@@ -1,0 +1,19 @@
+name: build
+on: [push]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C hbl
+      - run: make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: switch-setup
+          path: |
+            switch-setup.nro
+            switch-setup.elf
+            data/hbl_*.bin
