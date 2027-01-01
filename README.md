@@ -16,11 +16,15 @@ Homebrew setup máy Switch một lần bấm trên Atmosphère. Giấy phép GPL
 
 Có lỗi thì app dừng lại để xem, không tự khởi động lại. Kết quả nằm trong `/config/switch-setup/log.txt`.
 
-## Chép vào thẻ (hoặc thư mục phôi)
+> Nên backup NAND trước khi dùng. App cập nhật firmware, sửa dữ liệu tài khoản và ghi cài đặt hệ thống.
+> Firmware, Tinfoil, RetroArch và Lockpick_RCM không kèm theo, bạn tự chuẩn bị.
 
-- `switch-setup.nro` → `/switch/switch-setup.nro`
-- `sdcard/config` → `/config`
-- Đổi tên `wifi.ini.example` thành `wifi.ini` rồi điền mạng.
+## Tải và cài
+
+**[Tải switch-setup.zip](https://github.com/lamthanhduc2004/switch-setup/releases/latest/download/switch-setup.zip)**
+
+- Giải nén thẳng vào gốc thẻ SD (có sẵn hai thư mục `switch` và `config`).
+- Trong `/config/switch-setup`, đổi tên `wifi.ini.example` thành `wifi.ini` rồi điền mạng.
 
 Forwarder và Tinfoil cần sigpatches/sys-patch. Mật khẩu trong `wifi.ini` là chữ thường: bấm X trong app trước khi giao máy.
 
