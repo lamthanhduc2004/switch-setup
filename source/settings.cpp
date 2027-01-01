@@ -67,12 +67,35 @@ static Result setSleepNet(const std::string &in) {
     return setsysSetPushNotificationActivityModeOnSleep(in[0] - '0');
 }
 
+// "never" = Never ở cả hai chế độ; còn lại là "cầm tay,TV" theo số của SetSysHandheldSleepPlan/SetSysConsoleSleepPlan.
+static Result getAutoSleep(std::string &out) {
+    SetSysSleepSettings s = {};
+    const Result rc = setsysGetSleepSettings(&s);
+    if (R_FAILED(rc)) return rc;
+    if (s.handheld_sleep_plan == SetSysHandheldSleepPlan_Never && s.console_sleep_plan == SetSysConsoleSleepPlan_Never) out = "never";
+    else out = std::to_string(s.handheld_sleep_plan) + "," + std::to_string(s.console_sleep_plan);
+    return 0;
+}
+
+static Result setAutoSleep(const std::string &in) {
+    int handheld = SetSysHandheldSleepPlan_Never, console = SetSysConsoleSleepPlan_Never;
+    if (in != "never" && (sscanf(in.c_str(), "%d,%d", &handheld, &console) != 2 || handheld < 0 || handheld > 5 || console < 0 || console > 5))
+        return BadValue;
+    SetSysSleepSettings s = {};
+    const Result rc = setsysGetSleepSettings(&s); // Giữ nguyên các cờ khác
+    if (R_FAILED(rc)) return rc;
+    s.handheld_sleep_plan = handheld;
+    s.console_sleep_plan = console;
+    return setsysSetSleepSettings(&s);
+}
+
 const std::vector<Setting> &settingsAll() {
     static const std::vector<Setting> all = {
         {"battery_percent", "Hien % pin", getBool<setsysGetBatteryPercentageFlag>, setBool<setsysSetBatteryPercentageFlag>},
         {"timezone", "Mui gio", getTimezone, setTimezone},
         {"theme", "Giao dien", getTheme, setTheme},
         {"pro_controller_wired", "Pro Controller qua cap USB", getBool<setsysGetUsbFullKeyEnableFlag>, setBool<setsysSetUsbFullKeyEnableFlag>},
+        {"auto_sleep", "Auto-Sleep (cam tay + TV)", getAutoSleep, setAutoSleep},
         {"sleep_network_mode", "Mang khi sleep", getSleepNet, setSleepNet},
     };
     return all;

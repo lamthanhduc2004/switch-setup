@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 #include <sys/stat.h>
 #include <switch.h>
 #include "account.hpp"
@@ -114,7 +116,7 @@ static void header() {
     consoleClear();
     SetSysFirmwareVersion fw = {};
     setsysGetFirmwareVersion(&fw);
-    printf("\n  " CYAN "SWITCH SETUP 0.3.0" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
+    printf("\n  " CYAN "SWITCH SETUP 0.4.0" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
            g_emummc ? GREEN : YELLOW, !g_emummcKnown ? "khong ro" : g_emummc ? "emuMMC" : "sysMMC (NAND that)");
 }
 
@@ -214,11 +216,50 @@ static void stepUser() {
     else report(St::Ok, "User: may da co san");
 }
 
-static bool stepFirmware() {
-    const std::string dir = iniGet(g_config, "firmware");
-    if (dir.empty()) return report(St::Skip, "Firmware: bo qua"), false;
-    if (!g_emummc && iniGet(g_config, "firmware_on_sysmmc") != "1")
-        return report(St::Skip, "Firmware: dang o sysMMC nen khong cap nhat"), false;
+// Chọn trước khi chạy để phần còn lại không cần người ngồi chờ. skip != nullptr: không cập nhật, kèm lý do.
+static std::string chooseFirmware(const char *&skip, bool &error) {
+    skip = nullptr;
+    error = false;
+    const std::string cfg = iniGet(g_config, "firmware");
+    if (cfg.empty()) return skip = "bo qua", "";
+    if (!g_emummc && iniGet(g_config, "firmware_on_sysmmc") != "1") return skip = "dang o sysMMC nen khong cap nhat", "";
+    if (cfg != "auto") return cfg;
+    printf("  Dang tim firmware tren the...\n");
+    consoleUpdate(nullptr);
+    const std::vector<Firmware> list = firmwareFind();
+    if (list.empty()) return skip = "khong thay thu muc firmware hop le tren the", error = true, "";
+    if (list.size() == 1) return list[0].dir;
+
+    SetSysFirmwareVersion cur = {};
+    setsysGetFirmwareVersion(&cur);
+    const u32 now = MAKEHOSVERSION(cur.major, cur.minor, cur.micro);
+    const int count = std::min<int>(list.size(), 30) + 1; // Dòng cuối: không cập nhật
+    int cursor = 0;
+    while (true) {
+        header();
+        printf("  Co %d ban firmware. Len/Xuong: chon   A: dong y\n\n", (int)list.size());
+        for (int i = 0; i < count; i++) {
+            const char *mark = i == cursor ? CYAN ">" : " ";
+            if (i == count - 1) {
+                printf("  %s Khong cap nhat" RESET "\n", mark);
+                continue;
+            }
+            const u32 v = list[i].version;
+            printf("  %s %u.%u.%u   %.44s%s" RESET "\n", mark, HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v), list[i].dir.c_str(),
+                   v == now ? "  (dang dung)" : v < now ? "  (cu hon, khong ha cap)" : "");
+        }
+        const u64 k = waitKeys(HidNpadButton_AnyUp | HidNpadButton_AnyDown | HidNpadButton_A);
+        if (k & HidNpadButton_AnyUp) cursor = (cursor + count - 1) % count;
+        else if (k & HidNpadButton_AnyDown) cursor = (cursor + 1) % count;
+        else if (k & HidNpadButton_A) break;
+        else return skip = "khong chon", ""; // App đang bị đóng
+    }
+    if (cursor == count - 1) return skip = "ban chon khong cap nhat", "";
+    return list[cursor].dir;
+}
+
+static bool stepFirmware(const std::string &dir, const char *skip, bool error) {
+    if (skip) return report(error ? St::Fail : St::Skip, "Firmware: %s", skip), false;
     if (!exists(dir)) return report(St::Fail, "Firmware: khong thay %s", dir.c_str()), false;
     u32 charge = 0;
     PsmChargerType charger = PsmChargerType_Unconnected;
@@ -264,6 +305,10 @@ static void reboot() {
 
 static void runAll() {
     header();
+    const char *fwSkip;
+    bool fwError;
+    const std::string fwDir = chooseFirmware(fwSkip, fwError);
+    header();
     remove(LogPath);
     g_failed = 0;
     appletSetAutoSleepDisabled(true);
@@ -276,7 +321,7 @@ static void runAll() {
     releaseNetwork();
     stepForwarder();
     stepUser();
-    const bool fw = stepFirmware();
+    const bool fw = stepFirmware(fwDir, fwSkip, fwError);
     // Để cuối: bước này dừng dịch vụ account, không được xảy ra giữa lúc ghi firmware.
     const bool link = stepLink();
     appletSetAutoSleepDisabled(false);

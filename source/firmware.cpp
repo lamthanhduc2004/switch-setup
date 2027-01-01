@@ -2,6 +2,9 @@
 #include "firmware.hpp"
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
+#include <dirent.h>
+#include <strings.h>
 
 namespace {
 
@@ -61,6 +64,45 @@ std::string code(const char *what, Result rc) {
     return s;
 }
 
+u32 hosVersion(const UpdateInformation &i) {
+    return MAKEHOSVERSION((i.version >> 26) & 0x3f, (i.version >> 20) & 0x3f, (i.version >> 16) & 0xf);
+}
+
+Result getInformation(const std::string &dir, UpdateInformation &out) {
+    char path[FS_MAX_PATH] = {};
+    strncpy(path, dir.c_str(), sizeof(path) - 1);
+    return dispatchPath(0, path, out);
+}
+
+bool hasFirmware(const std::string &dir) {
+    DIR *d = opendir(("sdmc:" + dir).c_str());
+    if (!d) return false;
+    bool found = false;
+    while (const dirent *e = readdir(d)) {
+        const size_t n = strlen(e->d_name);
+        if (n > 9 && strcasecmp(e->d_name + n - 9, ".cnmt.nca") == 0) {
+            found = true;
+            break;
+        }
+    }
+    closedir(d);
+    return found;
+}
+
+void scan(const std::string &parent, bool deeper, std::vector<std::string> &out) {
+    DIR *d = opendir(("sdmc:" + (parent.empty() ? "/" : parent)).c_str());
+    if (!d) return;
+    std::vector<std::string> dirs;
+    while (const dirent *e = readdir(d))
+        if (e->d_type == DT_DIR && e->d_name[0] != '.') dirs.push_back(e->d_name);
+    closedir(d);
+    for (const auto &name : dirs) {
+        const std::string dir = parent + "/" + name;
+        if (hasFirmware(dir)) out.push_back(dir);
+        else if (deeper && strcasestr(name.c_str(), "firmware")) scan(dir, false, out);
+    }
+}
+
 // Chờ tới khi gói cập nhật được ghi xong.
 Result waitPrepared(void (*progress)(const char *, int)) {
     AsyncResult a;
@@ -91,7 +133,7 @@ FwStatus run(const char *path, std::string &msg, void (*progress)(const char *, 
     if (R_FAILED(rc)) return msg = code("Thu muc khong phai firmware hop le", rc), FwStatus::Failed;
 
     const u32 maj = (info.version >> 26) & 0x3f, min = (info.version >> 20) & 0x3f, mic = (info.version >> 16) & 0xf;
-    const u32 target = MAKEHOSVERSION(maj, min, mic);
+    const u32 target = hosVersion(info);
     SetSysFirmwareVersion cur = {};
     rc = setsysGetFirmwareVersion(&cur);
     if (R_FAILED(rc)) return msg = code("Khong doc duoc firmware hien tai", rc), FwStatus::Failed;
@@ -144,4 +186,18 @@ FwStatus firmwareUpdate(const std::string &dir, std::string &message, void (*pro
     serviceClose(&g_su);
     tmemClose(&g_tmem);
     return s;
+}
+
+std::vector<Firmware> firmwareFind() {
+    std::vector<Firmware> out;
+    if (R_FAILED(smGetService(&g_su, "ams:su"))) return out;
+    std::vector<std::string> dirs;
+    scan("", true, dirs);
+    for (const auto &d : dirs) {
+        UpdateInformation info = {};
+        if (R_SUCCEEDED(getInformation(d, info))) out.push_back({d, hosVersion(info)});
+    }
+    serviceClose(&g_su);
+    std::sort(out.begin(), out.end(), [](const Firmware &a, const Firmware &b) { return a.version > b.version; });
+    return out;
 }
