@@ -89,6 +89,12 @@ bool hasFirmware(const std::string &dir) {
     return found;
 }
 
+bool namedFirmware(std::string name) {
+    for (char &c : name)
+        if (c >= 'A' && c <= 'Z') c += 32;
+    return name.find("firmware") != std::string::npos;
+}
+
 void scan(const std::string &parent, bool deeper, std::vector<std::string> &out) {
     DIR *d = opendir(("sdmc:" + (parent.empty() ? "/" : parent)).c_str());
     if (!d) return;
@@ -99,7 +105,7 @@ void scan(const std::string &parent, bool deeper, std::vector<std::string> &out)
     for (const auto &name : dirs) {
         const std::string dir = parent + "/" + name;
         if (hasFirmware(dir)) out.push_back(dir);
-        else if (deeper && strcasestr(name.c_str(), "firmware")) scan(dir, false, out);
+        else if (deeper && namedFirmware(name)) scan(dir, false, out);
     }
 }
 
