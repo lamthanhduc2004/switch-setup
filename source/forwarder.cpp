@@ -542,10 +542,6 @@ void add_file_entry(FileEntries& entries, const char* name, const void* data, u6
     entries.emplace_back(entry);
 }
 
-void add_file_entry(FileEntries& entries, const char* name, std::span<const u8> data) {
-    add_file_entry(entries, name, data.data(), data.size());
-}
-
 auto build_ivfc_master_hash(std::span<const u8> level1) -> std::vector<u8> {
     std::vector<u8> hash(SHA256_HASH_SIZE);
     sha256CalculateHash(hash.data(), level1.data(), level1.size());
@@ -924,7 +920,7 @@ Result pushRecord(u64 tid, const ncm::ContentStorageRecord &record) {
         u8 last_modified_event;
         u8 padding[7];
         u64 tid;
-    } in = {ApplicationRecordType_Installed, {0}, tid};
+    } in = {0x3, {0}, tid}; // ApplicationRecordType_Installed
     const Result rc = serviceDispatchIn(&srv, 16, in,
         .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_In},
         .buffers = {{&record, sizeof(record)}});

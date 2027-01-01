@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make -C hbl
-      - run: make
+      - run: make -k
       - uses: actions/upload-artifact@v4
         with:
           name: switch-setup
