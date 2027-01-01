@@ -43,15 +43,32 @@ static Result getTimezone(std::string &out) {
     return rc;
 }
 
+// App mở time:s để đặt đồng hồ, nhưng time:s không hỗ trợ LoadTimeZoneRule (2116-0990), nên hỏi riêng time:u.
+static Result checkTimezone(const TimeLocationName &name) {
+    TimeZoneRule *rule = static_cast<TimeZoneRule *>(malloc(sizeof(TimeZoneRule)));
+    if (!rule) return MAKERESULT(Module_Libnx, LibnxError_OutOfMemory);
+    Service time, zone;
+    Result rc = smGetService(&time, "time:u");
+    if (R_SUCCEEDED(rc)) {
+        rc = serviceDispatch(&time, 3, .out_num_objects = 1, .out_objects = &zone); // GetTimeZoneService
+        if (R_SUCCEEDED(rc)) {
+            rc = serviceDispatchIn(&zone, 4, name, // LoadTimeZoneRule
+                .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_Out},
+                .buffers = {{rule, sizeof(*rule)}});
+            serviceClose(&zone);
+        }
+        serviceClose(&time);
+    }
+    free(rule);
+    return rc;
+}
+
 static Result setTimezone(const std::string &in) {
     TimeLocationName n = {};
     if (in.empty() || in.size() >= sizeof(n.name)) return BadValue;
     memcpy(n.name, in.data(), in.size());
-    // Tên sai (gõ nhầm) không được ghi vào máy: hỏi dịch vụ time trước.
-    TimeZoneRule *rule = static_cast<TimeZoneRule *>(malloc(sizeof(TimeZoneRule)));
-    if (!rule) return MAKERESULT(Module_Libnx, LibnxError_OutOfMemory);
-    Result rc = timeLoadTimeZoneRule(&n, rule);
-    free(rule);
+    // Tên sai (gõ nhầm) không được ghi vào máy.
+    const Result rc = checkTimezone(n);
     return R_FAILED(rc) ? rc : setsysSetDeviceTimeZoneLocationName(&n);
 }
 
