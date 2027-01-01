@@ -10,6 +10,7 @@
 #include "clock.hpp"
 #include "firmware.hpp"
 #include "nsp.hpp"
+#include "payload.hpp"
 #include "forwarder.hpp"
 #include "ini.hpp"
 #include "settings.hpp"
@@ -117,7 +118,7 @@ static void header() {
     consoleClear();
     SetSysFirmwareVersion fw = {};
     setsysGetFirmwareVersion(&fw);
-    printf("\n  " CYAN "SWITCH SETUP 0.5.2" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
+    printf("\n  " CYAN "SWITCH SETUP 0.6.0" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
            g_emummc ? GREEN : YELLOW, !g_emummcKnown ? "khong ro" : g_emummc ? "emuMMC" : "sysMMC (NAND that)");
 }
 
@@ -297,11 +298,18 @@ static void stepLink() {
     else report(St::Ok, "Lien ket tai khoan: da lien ket san");
 }
 
-static void reboot() {
+static void reboot(bool lockpick) {
+    if (lockpick)
+        printf("\n  " YELLOW "May se mo Lockpick_RCM. Bam VOL- mot lan toi \"Dump from EmuNAND\", bam POWER." RESET
+               "\n  Xong thi chon \"Reboot to hekate\".\n");
     printf("\n  Dang khoi dong lai...\n");
     consoleUpdate(nullptr);
     fsdevCommitDevice("sdmc");
-    svcSleepThread(3'000'000'000); // Cài đặt được ghi xuống NAND trễ
+    svcSleepThread(lockpick ? 7'000'000'000 : 3'000'000'000); // Cài đặt được ghi xuống NAND trễ
+    if (lockpick) {
+        const Result rc = payloadArm();
+        if (R_FAILED(rc)) reportRc("Mo Lockpick", rc); // Vẫn khởi động lại bình thường
+    }
     // Atmosphere bắt lệnh bpc của homebrew, nên máy quay lại CFW theo power_menu_reboot_function.
     if (R_SUCCEEDED(bpcInitialize())) {
         bpcRebootSystem();
@@ -311,6 +319,17 @@ static void reboot() {
     printf("  " RED "Khong tu khoi dong lai duoc. Giu nut nguon de khoi dong lai." RESET "\n");
     consoleUpdate(nullptr);
     while (true) svcSleepThread(1'000'000'000);
+}
+
+// Chuẩn bị mở Lockpick_RCM ở lần khởi động lại này. Firmware mới có khoá mới nên phải dump lại.
+static bool stepLockpick(bool firmwareUpdated) {
+    if (iniGet(g_config, "lockpick") != "1") return report(St::Skip, "Lockpick: bo qua"), false;
+    if (!g_emummc) return report(St::Skip, "Lockpick: dang o sysMMC nen bo qua"), false;
+    if (!firmwareUpdated && exists("/switch/prod.keys")) return report(St::Ok, "Lockpick: da co /switch/prod.keys"), false;
+    std::string error;
+    if (!payloadPrepare("/bootloader/payloads/Lockpick_RCM.bin", error)) return report(St::Fail, "Lockpick: %s", error.c_str()), false;
+    report(St::Ok, "Lockpick: se mo sau khi khoi dong lai");
+    return true;
 }
 
 static void runAll() {
@@ -333,6 +352,7 @@ static void runAll() {
     stepTinfoil();
     stepUser();
     const bool fw = stepFirmware(fwDir, fwSkip, fwError);
+    const bool lockpick = stepLockpick(fw);
     appletSetAutoSleepDisabled(false);
 
     // Mọi lần chờ người dùng phải nằm trước stepLink(): bước đó dừng dịch vụ account, và nim sẽ làm
@@ -348,7 +368,7 @@ static void runAll() {
     stepLink();
     if (!g_failed) printf("\n  " GREEN "XONG TAT CA." RESET "\n");
     else if (g_failed > before) printf("\n  " RED "Lien ket tai khoan loi, xem log.txt sau khi khoi dong lai." RESET "\n");
-    reboot();
+    reboot(lockpick);
 }
 
 static void undo() {
