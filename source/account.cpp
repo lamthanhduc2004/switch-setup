@@ -18,6 +18,11 @@ static Result isLinked(AccountUid uid, bool &out) {
     u8 v = 0;
     rc = serviceDispatchOut(&admin, 250, v);
     serviceClose(&admin);
+    // ResultNetworkServiceAccountRegistrationRequired: user chưa từng liên kết.
+    if (rc == MAKERESULT(124, 200)) {
+        out = false;
+        return 0;
+    }
     out = v & 1;
     return rc;
 }

@@ -113,7 +113,7 @@ static void header() {
     consoleClear();
     SetSysFirmwareVersion fw = {};
     setsysGetFirmwareVersion(&fw);
-    printf("\n  " CYAN "SWITCH SETUP 0.2.0" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
+    printf("\n  " CYAN "SWITCH SETUP 0.2.1" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
            g_emummc ? GREEN : YELLOW, !g_emummcKnown ? "khong ro" : g_emummc ? "emuMMC" : "sysMMC (NAND that)");
 }
 
@@ -150,6 +150,7 @@ static void stepSettings() {
 static void stepWifi() {
     const std::string ssid = iniGet(g_wifi, "ssid");
     if (ssid.empty()) return report(St::Skip, "Wi-Fi: khong co wifi.ini");
+    if (ssid == "TEN_WIFI") return report(St::Fail, "Wi-Fi: chua dien ten mang trong wifi.ini");
     // Có CFW mà chưa chặn máy chủ Nintendo thì không tự nối mạng.
     if (!exists("/atmosphere/hosts/default.txt") && !exists("/atmosphere/hosts/emummc.txt"))
         return report(St::Fail, "Wi-Fi: chua co file chan Nintendo trong /atmosphere/hosts, khong noi");

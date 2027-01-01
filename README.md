@@ -2,7 +2,7 @@
 
 Homebrew setup máy Switch một lần bấm trên Atmosphère. Giấy phép GPL-3.0.
 
-**Bản 0.2.0 chưa chạy thử trên máy thật.** Thử lần đầu trên emuMMC của máy thử, đã backup NAND.
+Bản 0.2.0 đã chạy trên Switch Lite (emuMMC, 23.0.1 → 23.5.0); liên kết tài khoản của bản 0.2.1 chưa được xác nhận trên máy thật.
 
 ## App tự làm
 

@@ -46,7 +46,7 @@ INCLUDES	:=	include
 
 APP_TITLE	:=	Switch Setup
 APP_AUTHOR	:=	Daniel
-APP_VERSION	:=	0.2.0
+APP_VERSION	:=	0.2.1
 
 #---------------------------------------------------------------------------------
 # options for code generation
