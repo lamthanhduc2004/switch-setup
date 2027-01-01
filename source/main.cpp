@@ -117,7 +117,7 @@ static void header() {
     consoleClear();
     SetSysFirmwareVersion fw = {};
     setsysGetFirmwareVersion(&fw);
-    printf("\n  " CYAN "SWITCH SETUP 0.5.1" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
+    printf("\n  " CYAN "SWITCH SETUP 0.5.2" RESET "   FW %s   Dang chay: %s%s" RESET "\n\n", fw.display_version,
            g_emummc ? GREEN : YELLOW, !g_emummcKnown ? "khong ro" : g_emummc ? "emuMMC" : "sysMMC (NAND that)");
 }
 
@@ -287,15 +287,14 @@ static bool stepFirmware(const std::string &dir, const char *skip, bool error) {
     return s == FwStatus::Applied;
 }
 
-static bool stepLink() {
-    if (iniGet(g_config, "link_accounts") != "1") return report(St::Skip, "Lien ket tai khoan: bo qua"), false;
+static void stepLink() {
+    if (iniGet(g_config, "link_accounts") != "1") return report(St::Skip, "Lien ket tai khoan: bo qua");
     progress("Dang lien ket tai khoan", -1);
     int n = 0;
     const Result rc = accountLinkAll(iniGet(g_config, "link_country", "US"), n);
-    if (R_FAILED(rc)) return reportRc("Lien ket tai khoan", rc), true; // Dịch vụ account có thể đã dừng
+    if (R_FAILED(rc)) return reportRc("Lien ket tai khoan", rc);
     if (n) report(St::Ok, "Lien ket tai khoan: %d user", n);
     else report(St::Ok, "Lien ket tai khoan: da lien ket san");
-    return n > 0;
 }
 
 static void reboot() {
@@ -334,19 +333,21 @@ static void runAll() {
     stepTinfoil();
     stepUser();
     const bool fw = stepFirmware(fwDir, fwSkip, fwError);
-    // Để cuối: bước này dừng dịch vụ account, không được xảy ra giữa lúc ghi firmware.
-    const bool link = stepLink();
     appletSetAutoSleepDisabled(false);
 
-    printf("\n");
+    // Mọi lần chờ người dùng phải nằm trước stepLink(): bước đó dừng dịch vụ account, và nim sẽ làm
+    // sập máy (2011-0301) nếu không khởi động lại ngay sau đó.
     if (g_failed) {
-        printf("  " RED "%d muc loi, xem o tren (da luu vao log.txt)." RESET "\n  A = khoi dong lai%s\n", g_failed,
-               fw || link ? " (bat buoc)" : "   + = thoat");
-        const u64 k = waitKeys(HidNpadButton_A | (fw || link ? 0 : HidNpadButton_Plus));
-        if (k & HidNpadButton_Plus && !fw && !link) return;
-    } else {
-        printf("  " GREEN "XONG TAT CA." RESET "\n");
+        printf("\n  " RED "%d muc loi, xem o tren (da luu vao log.txt)." RESET "\n  A = lien ket tai khoan + khoi dong lai%s\n\n",
+               g_failed, fw ? " (bat buoc)" : "   + = thoat");
+        consoleUpdate(nullptr);
+        const u64 k = waitKeys(HidNpadButton_A | (fw ? 0 : HidNpadButton_Plus));
+        if (k & HidNpadButton_Plus && !fw) return;
     }
+    const int before = g_failed;
+    stepLink();
+    if (!g_failed) printf("\n  " GREEN "XONG TAT CA." RESET "\n");
+    else if (g_failed > before) printf("\n  " RED "Lien ket tai khoan loi, xem log.txt sau khi khoi dong lai." RESET "\n");
     reboot();
 }
 
